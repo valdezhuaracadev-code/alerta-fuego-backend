@@ -36,6 +36,15 @@ export class FirebaseService implements OnModuleInit {
             },
         };
 
-        await admin.messaging().send(message);
+        try {
+            const messageId = await admin.messaging().send(message);
+            return { success: true, messageId, token: fcmToken, isInvalid: false };
+        } catch (error: any) {
+            const errorCode = error?.errorInfo?.code;
+            const isInvalidToken = errorCode === 'messaging/registration-token-not-registered';
+            console.error(`[Firebase] Error sending to token ${fcmToken}:`, errorCode, error.message);
+            // Retorna éxito=false pero no lanza error para que no interrumpa el flujo
+            return { success: false, error: errorCode, token: fcmToken, isInvalid: isInvalidToken };
+        }
     }
 }

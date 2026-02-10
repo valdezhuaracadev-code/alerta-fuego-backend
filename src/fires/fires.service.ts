@@ -49,18 +49,44 @@ export class FiresService {
       where: { id: dto.id }
     });
     const devices = await this.devicesService.findAll();
-    for (const device of devices) {
-      await this.firebaseService.sendFireAlert(
-        device.fcmToken,
-        {
-          fireId: dto.id,
-          latitude: dto.latitude.toString(),
-          longitude: dto.longitude.toString(),
-          type: dto.type,
-          size: dto.size,
-        }
+    
+    // Enviar notificaciones en paralelo sin bloquear el reporte
+    if (devices.length > 0) {
+      const notificationPromises = devices.map(device =>
+        this.firebaseService.sendFireAlert(
+          device.fcmToken,
+          {
+            fireId: dto.id,
+            latitude: dto.latitude.toString(),
+            longitude: dto.longitude.toString(),
+            type: dto.type,
+            size: dto.size,
+          }
+        )
       );
+      
+      // Ejecutar todas en paralelo y capturar resultados
+      const results = await Promise.allSettled(notificationPromises);
+      
+      // Filtrar tokens inválidos y eliminarlos
+      const invalidTokens = results
+        .filter((r) => r.status === 'fulfilled' && r.value?.isInvalid)
+        .map((r) => (r as PromiseFulfilledResult<any>).value.token);
+      
+      if (invalidTokens.length > 0) {
+        console.warn(`[FiresService] Eliminando ${invalidTokens.length} tokens inválidos`);
+        for (const token of invalidTokens) {
+          await this.devicesService.removeByToken(token);
+        }
+      }
+      
+      // Registrar resultados para debugging
+      const failed = results.filter((r) => r.status === 'rejected' || (r.status === 'fulfilled' && !r.value?.success));
+      if (failed.length > 0) {
+        console.warn(`[FiresService] ${failed.length} notificaciones fallaron al enviar durante reporte ${dto.id}`);
+      }
     }
+    
     return {
       id: fire!.id,
       status: fire!.status,
