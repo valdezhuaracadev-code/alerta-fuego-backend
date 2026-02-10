@@ -7,6 +7,8 @@ import { CreateFireReportDto } from './dto/create-fire-report.dto';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 import { FireMapResponseDto } from './dto/fire-map-response.dto';
 import { FirebaseService } from 'src/notifications/firebase.service';
+import { DeviceEntity } from 'src/devices/entities/device.entity';
+import { DevicesService } from 'src/devices/devices.service';
 
 @Injectable()
 export class FiresService {
@@ -15,6 +17,7 @@ export class FiresService {
     private readonly fireRepository: Repository<FireEntity>,
     private readonly cloudinaryService: CloudinaryService,
     private readonly firebaseService: FirebaseService,
+    private readonly devicesService: DevicesService,
   ) { }
 
   async createFire(
@@ -45,16 +48,19 @@ export class FiresService {
     const fire = await this.fireRepository.findOne({
       where: { id: dto.id }
     });
-    await this.firebaseService.sendFireAlert(
-      dto.fcm_token,
-      {
-        fireId: dto.id,
-        latitude: dto.latitude.toString(),
-        longitude: dto.longitude.toString(),
-        type: dto.type,
-        size: dto.size,
-      }
-    );
+    const devices = await this.devicesService.findAll();
+    for (const device of devices) {
+      await this.firebaseService.sendFireAlert(
+        device.fcmToken,
+        {
+          fireId: dto.id,
+          latitude: dto.latitude.toString(),
+          longitude: dto.longitude.toString(),
+          type: dto.type,
+          size: dto.size,
+        }
+      );
+    }
     return {
       id: fire!.id,
       status: fire!.status,

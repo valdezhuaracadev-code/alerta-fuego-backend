@@ -5,10 +5,11 @@ import { FireEntity } from './entities/fire.entity';
 import { FiresService } from './fires.service';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { DevicesModule } from 'src/devices/devices.module';
 
 @Module({
-    imports: [TypeOrmModule.forFeature([FireEntity]),NotificationsModule],
+    imports: [TypeOrmModule.forFeature([FireEntity]), NotificationsModule, DevicesModule],
     controllers: [FiresController],
-    providers: [FiresService,CloudinaryService],
+    providers: [FiresService, CloudinaryService],
 })
 export class FiresModule { }
